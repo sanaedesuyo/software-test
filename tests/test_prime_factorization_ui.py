@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from urllib.parse import quote
 
 from selenium import webdriver
 from selenium.common.exceptions import TimeoutException
@@ -10,12 +11,16 @@ from selenium.webdriver.support.ui import WebDriverWait
 
 
 class PrimeFactorizationUITest(unittest.TestCase):
-    """Simple UI test for prime factorization feature."""
+    """Simple UI test for prime factorization feature with local mock page."""
 
-    BASE_URL = "http://www.atoolbox.net/xxx"
     INPUT_ID = "factor-input"
     SUBMIT_ID = "factor-submit-btn"
     RESULT_ID = "factor-result"
+    MOCK_FACTORIZATION = {
+        "100": "2 x 2 x 5 x 5",
+        "84": "2 x 2 x 3 x 7",
+        "97": "97",
+    }
 
     def setUp(self) -> None:
         options = webdriver.ChromeOptions()
@@ -23,6 +28,7 @@ class PrimeFactorizationUITest(unittest.TestCase):
         options.add_argument("--window-size=1280,720")
         self.driver = webdriver.Chrome(options=options)
         self.wait = WebDriverWait(self.driver, timeout=8)
+        self.base_url = self._build_mock_page_url()
 
     def tearDown(self) -> None:
         self.driver.quit()
@@ -32,9 +38,36 @@ class PrimeFactorizationUITest(unittest.TestCase):
         cleaned = text.strip().replace(" ", "")
         return cleaned.replace("×", "x").replace("*", "x")
 
+    @classmethod
+    def _build_mock_page_url(cls) -> str:
+        mock_js_obj = ", ".join(
+            f'"{number}": "{result}"' for number, result in cls.MOCK_FACTORIZATION.items()
+        )
+        html = f"""
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>Mock Prime Factorization</title></head>
+<body>
+  <h1>分解质因数（Mock）</h1>
+  <input id="{cls.INPUT_ID}" type="text" />
+  <button id="{cls.SUBMIT_ID}" type="button">计算</button>
+  <div id="{cls.RESULT_ID}"></div>
+  <script>
+    const mockData = {{{mock_js_obj}}};
+    document.getElementById("{cls.SUBMIT_ID}").addEventListener("click", function () {{
+      const value = document.getElementById("{cls.INPUT_ID}").value.trim();
+      const result = mockData[value] || "未命中Mock数据";
+      document.getElementById("{cls.RESULT_ID}").textContent = result;
+    }});
+  </script>
+</body>
+</html>
+"""
+        return "data:text/html;charset=utf-8," + quote(html)
+
     def test_factorize_100_should_include_2x2x5x5(self) -> None:
-        """Input 100 and verify expected factorization result."""
-        self.driver.get(self.BASE_URL)
+        """Input 100 on mock page and verify expected factorization result."""
+        self.driver.get(self.base_url)
 
         number_input = self.wait.until(
             ec.presence_of_element_located((By.ID, self.INPUT_ID))

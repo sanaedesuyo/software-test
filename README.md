@@ -1,4 +1,4 @@
-# Prime Factorization Auto Test (Python + uv)
+# 
 
 ## 测试脚本主要结构
 
